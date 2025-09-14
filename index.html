@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interaktywna Kronika Valdorii</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Kronikarza Zmierzch -->
+    <!-- Application Structure Plan: Aplikacja jest zorganizowana jako interaktywny kodeks, odchodząc od liniowej struktury powieści na rzecz tematycznego eksploratorium. Centralnym punktem jest interaktywna mapa, pozwalająca na geograficzną nawigację po świecie. Uzupełniają ją dedykowane sekcje: "Panteon", "Główni Gracze", "Kluczowe Pojęcia" i "Kroniki" (mity ras). Taka struktura pozwala użytkownikowi na swobodne odkrywanie świata Valdorii, podążając za własną ciekawością – od postaci do miejsca, od mitu do pojęcia. Jest to architektura zorientowana na odkrywanie, a nie na sekwencyjne czytanie, co najlepiej oddaje ducha eksploracji świata fantasy. Interakcje (klikanie, filtrowanie) dynamicznie ładują treści do centralnego panelu lub modali, tworząc płynne doświadczenie w ramach jednej strony. -->
+    <!-- Visualization & Content Choices: 
+        - Raport: Mapa Valdorii -> Cel: Organizacja, Eksploracja -> Metoda: Interaktywna mapa (HTML/CSS) z klikalnymi punktami -> Interakcja: Kliknięcie regionu wyświetla w panelu bocznym szczegółowe informacje (podsumowanie, postacie, miejsca). Uzasadnienie: Najbardziej intuicyjny sposób na nawigację po świecie fantasy.
+        - Raport: Panteon Bogów -> Cel: Informacja, Organizacja -> Metoda: Siatka kart (HTML/Tailwind) z wizerunkami bogów -> Interakcja: Kliknięcie karty otwiera modal ze szczegółowym opisem bóstwa. Uzasadnienie: Przejrzysta i wizualnie atrakcyjna prezentacja.
+        - Raport: Biografie Postaci -> Cel: Informacja, Powiązania -> Metoda: Filtrowalna siatka kart z portretami -> Interakcja: Filtrowanie po frakcji/regionie, kliknięcie otwiera modal z biografią i linkami do powiązanych pojęć. Uzasadnienie: Ułatwia odnalezienie postaci i zrozumienie ich relacji w świecie.
+        - Raport: Mity ras (Valdoriady) -> Cel: Immersja, Kontekst kulturowy -> Metoda: System zakładek (HTML/JS) dla każdej rasy -> Interakcja: Wybór rasy wyświetla jej mit założycielski i bajkę. Uzasadnienie: Skutecznie prezentuje różnorodność kulturową świata.
+        - Raport: Chronologia Magów Wielosztuk -> Cel: Zmiana w czasie, Porównanie -> Metoda: Poziomy wykres słupkowy (Chart.js) -> Interakcja: Hover na słupku pokazuje kluczowe wydarzenia z okresu panowania. Uzasadnienie: Wizualizuje długą i skomplikowaną historię Dworu Eren, w tym "Wielką Przerwę", w przystępny sposób.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            background-color: #F5F5DC; /* Kolor tła - beżowy */
+            color: #4A2E2A; /* Ciemny brąz dla tekstu */
+            font-family: 'Lora', serif;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            font-family: 'Cinzel', serif;
+            color: #5D4037; /* Ciemniejszy brąz dla nagłówków */
+        }
+        .font-cinzel { font-family: 'Cinzel', serif; }
+        .font-lora { font-family: 'Lora', serif; }
+        .bg-parchment { background-color: #F5F5DC; }
+        .bg-paper { background-color: #FDFBF5; }
+        .text-ink { color: #4A2E2A; }
+        .text-title { color: #5D4037; }
+        .border-ink { border-color: #D7CCC8; }
+        .btn-primary {
+            background-color: #A1887F;
+            color: #FFFFFF;
+            transition: background-color 0.3s;
+        }
+        .btn-primary:hover {
+            background-color: #795548;
+        }
+        .active-nav {
+            color: #FFFFFF;
+            background-color: #795548;
+        }
+        .modal {
+            background-color: rgba(0, 0, 0, 0.6);
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 900px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 40vh;
+            max-height: 400px;
+        }
+    </style>
+</head>
+<body class="bg-parchment text-ink">
+
+    <div id="app-container" class="max-w-7xl mx-auto p-4 font-lora">
+        <header class="text-center py-8 border-b-2 border-ink mb-8">
+            <h1 class="text-5xl md:text-7xl font-cinzel font-bold text-title">VALDORIA</h1>
+            <p class="text-lg md:text-xl mt-2 italic text-gray-700">"Pisz prawdę. Nawet, a może zwłaszcza, gdy jest brudna, niewygodna i nie pasuje do oficjalnych kronik." - Notatki Jorana Celoniusza Klumba</p>
+        </header>
+
+        <nav class="sticky top-0 z-40 bg-paper/80 backdrop-blur-md shadow-md rounded-lg mb-8">
+            <ul id="main-nav" class="flex flex-wrap justify-center items-center p-2 text-sm md:text-base font-cinzel">
+                <li class="m-1"><button data-view="map" class="nav-btn px-4 py-2 rounded-md transition-colors duration-300">Mapa Świata</button></li>
+                <li class="m-1"><button data-view="players" class="nav-btn px-4 py-2 rounded-md transition-colors duration-300">Główni Gracze</button></li>
+                <li class="m-1"><button data-view="pantheon" class="nav-btn px-4 py-2 rounded-md transition-colors duration-300">Panteon</button></li>
+                <li class="m-1"><button data-view="concepts" class="nav-btn px-4 py-2 rounded-md transition-colors duration-300">Kluczowe Pojęcia</button></li>
+                <li class="m-1"><button data-view="chronicles" class="nav-btn px-4 py-2 rounded-md transition-colors duration-300">Kroniki</button></li>
+                 <li class="m-1"><button data-view="timeline" class="nav-btn px-4 py-2 rounded-md transition-colors duration-300">Oś Czasu Magów</button></li>
+            </ul>
+        </nav>
+
+        <main id="main-content">
+            <!-- Dynamic content will be loaded here -->
+        </main>
+
+        <!-- Modal for detailed content -->
+        <div id="modal" class="modal fixed inset-0 z-50 hidden items-center justify-center p-4">
+            <div class="bg-paper rounded-lg shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 relative animate-fade-in">
+                <button id="modal-close-btn" class="absolute top-4 right-4 text-2xl font-bold text-gray-500 hover:text-gray-800">&times;</button>
+                <div id="modal-content"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data Store
+        const valdoriaData = {
+            map: {
+                title: "Mapa Świata",
+                intro: "Valdoria to kontynent skrajności, od lodowatych pustkowi Syberii na północy, po spalone słońcem piaski Rivot na południu. W jego sercu leżą Ziemie Niczyje, tygiel kultur i konfliktów. Kliknij na region, aby odkryć jego tajemnice.",
+                regions: {
+                    syberia: { name: "Syberia", desc: "Surowe, lodowe pustkowia, ojczyzna dumnych Orków Nroh'Ohrke. Cywilizacja wykuta z lodu, ognia i honoru, żyjąca w geotermalnie ogrzewanych miastach-kopułach zwanych Czarnymi Barakami.", top: "10%", left: "50%" },
+                    heliador: { name: "Heliador", desc: "Żyzna kolebka cywilizacji Eldarów, obecnie izolacjonistyczne Cesarstwo Słońca Elfów Słonecznych. Kraina dyscypliny, porządku i obsesyjnej pogardy dla chaosu.", top: "35%", left: "15%" },
+                    ortang: { name: "Ortang", desc: "Górzysto-leśna kraina, kolebka ustrukturyzowanej Magii. Rządzona nie przez królów, a przez dwie rywalizujące instytucje: prastary Dwór Eren i akademickie miasto Iluminaris.", top: "30%", left: "70%" },
+                    varmia: { name: "Varmia", desc: "Potężne, ludzkie królestwo i kolebka cywilizacji ludzi. Jego potęga opiera się na handlu, flocie i filozofii postępu głoszonej przez Kult Latarnika.", top: "55%", left: "15%" },
+                    ziemie_niczyje: { name: "Ziemie Niczyje", desc: "Chaotyczne serce kontynentu, tygiel dla bandytów, wygnańców i niezależnych frakcji. To tutaj, w Górach Szarych, leży krasnoludzkie państwo-miasto Insuria.", top: "50%", left: "45%" },
+                    demeria: { name: "Demeria", desc: "Politycznie rozbita kraina równin, podzielona na dziesiątki małych księstw toczących wieczne wojny. W cieniu tych konfliktów rośnie potęga industrialnego, wampirzego Księstwa Czerwonej Wody.", top: "55%", left: "75%" },
+                    rivot: { name: "Rivot", desc: "Bezkresne morze piasków na południu, ojczyzna zahartowanych Rivotczyków. Potęga Zjednoczonych Prowincji opiera się na buncie przeciwko okrutnemu bogu Ashy i brutalnej doktrynie Magów Bitewnych ze Skorpioniego Dołu.", top: "85%", left: "60%" }
+                }
+            },
+            players: {
+                title: "Główni Gracze",
+                intro: "Losy Valdorii kształtowane są przez jednostki o niezwykłej potędze, ambicji lub tragicznym losie. Od Magów Wielosztuk, przez renegatów i potwory, aż po cynicznych kronikarzy - oto najważniejsze postacie na tej scenie.",
+                characters: [
+                    { id: "joran", name: "Joran C. Klumb", role: "Półelf, kronikarz i podróżnik", faction: "Niezależny", img: "https://placehold.co/400x400/D7CCC8/4A2E2A?text=JK", desc: "Cyniczny, inteligentny i miłujący dobre piwo absolwent Białej Akademii. Podróżuje po Valdorii, by spisać jej prawdziwą, często niewygodną historię, wypełniając obietnicę daną ojcu. Narrator wielu opowieści." },
+                    { id: "ghor", name: "Ghor z Klanu Ulghun", role: "Ork, wojownik Ur'hna Bershka", faction: "Nroh'Ohrke", img: "https://placehold.co/400x400/A1887F/FFFFFF?text=Ghor", desc: "Potężny i milczący wojownik z Północy, związany z Joranem Klumbem długiem honorowym (Ur'gath). Uosobienie pragmatyzmu i brutalnej skuteczności swojego ludu." },
+                    { id: "hermes", name: "Hermes Grey", role: "Szósty Mag Wielosztuk", faction: "Dwór Eren", img: "https://placehold.co/400x400/B0BEC5/4A2E2A?text=HG", desc: "Obecny strażnik Dworu Eren. Lykanin, który opanował swą bestię. Utracił ramię i wzrok, by posiąść moc Fulminesa i 'Widzenie Mocy'. Uważany za jednego z najpotężniejszych magów w historii, ukształtowany przez ból i poświęcenie." },
+                    { id: "vigo", name: "Vigo Vorteka", role: "Lord Dowódca Zakonu Magnatów", faction: "Dwór Eren", img: "https://placehold.co/400x400/6D4C41/FFFFFF?text=VV", desc: "Syn kamieniarza, który wstąpił do Zakonu po tym, jak jego wioskę zniszczyła walka magów. Mistrz taktyki i 'Doktryny Pękniętej Skały'. Tarcza Dworu Eren, zimny i pragmatyczny strażnik równowagi." },
+                    { id: "akkarin", name: "Akkarin Hentre", role: "Mag renegat, przywódca Bractwa", faction: "Bractwo", img: "https://placehold.co/400x400/5D4037/FFFFFF?text=AH", desc: "Były geniusz Artefaktorii z Iluminaris. Po świętokradczym kontakcie z Iluminarem zyskał moc Fulminesa, która niszczy jego ciało. Obecnie, jako lider Bractwa, poluje na boskie artefakty, by na nowo ukształtować rzeczywistość." },
+                    { id: "aro", name: "Aro", role: "Postczłowiek, agent Bractwa", faction: "Bractwo", img: "https://placehold.co/400x400/795548/FFFFFF?text=Aro", desc: "Były najemnik, Andres Demroi, przemieniony przez kamień z nieba w niezniszczalnego tytana o potwornej sile. Jego jedyną słabością jest paniczny lęk przed magią, co wykorzystuje Akkarin Hentre, by go kontrolować." },
+                    { id: "dreyfus", name: "Victor Dreyfus", role: "Arcyksiążę, protoplasta Wampirów", faction: "Księstwo Czerwonej Wody", img: "https://placehold.co/400x400/4E342E/FFFFFF?text=VD", desc: "Starożytny potomek Eldarów, zmutowany w łonie matki przez demona. Nieśmiertelny władca industrialnego imperium wampirów, które pokonało słońce za pomocą wiecznego smogu. Pogardza całym światem." },
+                    { id: "filen", name: "Filen Odren", role: "Sekretarz Generalny Varmii, szpieg", faction: "Księstwo Czerwonej Wody / Varmia", img: "https://placehold.co/400x400/EFEBE9/4A2E2A?text=FO", desc: "Pół-wampir, owoc zakazanej miłości. Odporny na słońce, stał się idealnym szpiegiem. Szantażowany przez Dreyfusa, który więzi jego rodziców, zinfiltrował najwyższe kręgi władzy w Varmii, marząc o zemście." },
+                    { id: "kaleb", name: "Kaleb Uranus", role: "Trzeci Mag Wielosztuk", faction: "Dwór Eren", img: "https://placehold.co/400x400/CFD8DC/4A2E2A?text=KU", desc: "Syn boga Iluminara, istota zrodzona z czystej Mocy. Nienawidząc magii, stał się jej najpotężniejszym wcieleniem, kończąc Wojnę Magów z Królami za pomocą 'nadzaklęcia' Apokalipto. Tragiczna anomalia w historii magii." },
+                ]
+            },
+            pantheon: {
+                title: "Panteon",
+                intro: "Bogowie Valdorii to nie abstrakcyjne byty, a aktywni, często kapryśni gracze, których natura kształtuje krainy i losy śmiertelników. Od stwórcy Adonaia po mrocznego Lizzara, ich rodzina jest pełna konfliktów i sprzeczności.",
+                gods: [
+                    { name: "Adonai", title: "Pierworodny, Ojciec Bogów", desc: "Pierwszy zrodzony w świetle, uważany za najpotężniejszą istotę i stwórcę świata.", img: "https://placehold.co/300x400/E3F2FD/5D4037?text=Adonai" },
+                    { name: "Lizzar", title: "Pan Nocy, Władca Otchłani", desc: "Powstał z pierwszych cieni. Bóg ciemności i cierpienia, którego domeną jest Otchłań, gdzie karmi się bólem dusz.", img: "https://placehold.co/300x400/212121/FFFFFF?text=Lizzar" },
+                    { name: "Iluminar", title: "Wężowy Smok, Esencja Mocy", desc: "Sama Moc Stworzenia, która zyskała świadomość. Niewidzialny dla śmiertelników, jest magicznym krwiobiegiem świata.", img: "https://placehold.co/300x400/4A148C/FFFFFF?text=Iluminar" },
+                    { name: "Erebor", title: "Milczący Architekt, Duch Gór", desc: "Powstał z kamiennego rdzenia świata. Wyrzeźbił kontynenty i góry, stając się ich duchem opiekuńczym. Czczony przez Trollowców i Krasnoludy.", img: "https://placehold.co/300x400/795548/FFFFFF?text=Erebor" },
+                    { name: "Asha", title: "Pan Piasków, Bóg Iluzji", desc: "Surowy i kapryśny bóg pustyni Rivot. Przybrał postać potwornego skorpiona, jest patronem trucicieli, oszustów i podstępu.", img: "https://placehold.co/300x400/FFC107/4A2E2A?text=Asha" },
+                    { name: "Latarnik", title: "Przewodnik Zagubionych", desc: "Najmłodszy z bóstw, który odrzucił swe imię, by służyć śmiertelnikom. Prowadzi zagubionych i jest patronem wiedzy oraz postępu w Varmii.", img: "https://placehold.co/300x400/B0BEC5/4A2E2A?text=Latarnik" },
+                ]
+            },
+            concepts: {
+                title: "Kluczowe Pojęcia",
+                intro: "Świat Valdorii rządzony jest przez fundamentalne siły, prastare kodeksy i potężne artefakty. Zrozumienie tych pojęć jest kluczem do zrozumienia samej Valdorii.",
+                terms: [
+                    { name: "Moc vs. Magia", desc: "Moc to prastara, chaotyczna energia przenikająca wszystko. Magia to ustrukturyzowana, ujarzmiona przez wolę i umysł forma Mocy, zamknięta w ramy zaklęć. Tę rewolucję zapoczątkował Izmar Założyciel." },
+                    { name: "Fulmines", desc: "Czysta, pierwotna Moc w formie błyskawicy. Niemal boska siła, której użycie niszczy śmiertelne ciało. Jedynymi znanymi użytkownikami są Hermes Grey i Akkarin Hentre." },
+                    { name: "Ur'gath", desc: "Orkowy dług honoru, dosłownie 'ciężar duszy'. Powstaje, gdy życie Orka zostaje uratowane. Jest traktowany ze śmiertelną powagą i może być spłacony tylko aktem o równej wartości lub poprzez służbę dla klanu." },
+                    { name: "Khalak'khun", desc: "Ikoniczny, tępy miecz Orków, zwany 'Tępym Honorem'. Nie tnie, lecz miażdży i rozrywa. Jest bronią osobistą, na której graweruje się sagę życia wojownika, a po jego śmierci staje się pomnikiem." },
+                    { name: "Skorpioni Dół", desc: "Legendarna akademia wojskowa w Rivot, przekształcona z prastarego zakonu w 'fabrykę potworów'. Produkuje Magów Bitewnych - żywą artylerię specjalizującą się w destrukcyjnej magii i wzmacnianiu ciała." },
+                    { name: "Urna Pieczęci Woli", desc: "Prastary artefakt Eldarów, operujący czystą Mocą. Wzmacnia i ukierunkowuje wolę użytkownika, pozwalając manipulować otoczeniem, a nawet wolą innych istot. Niezwykle potężna i niebezpieczna." }
+                ]
+            },
+            chronicles: {
+                title: "Kroniki: Mity i Baśnie",
+                intro: "Każda rasa w Valdorii ma swoją własną historię, swoją prawdę zapisaną w mitach założycielskich i baśniach opowiadanych dzieciom. Te opowieści są kluczem do zrozumienia ich duszy.",
+                races: {
+                    rivot: { name: "Rivotczycy", myth: "Testament Rivotczyków opowiada o buncie przeciwko okrutnemu bogu Ashy. Nie jest on ich ojcem, lecz wrogiem. Ich kult to 'strategiczna mimikra' – naśladowanie oprawcy, by stać się od niego silniejszym, co doprowadziło do powstania Zjednoczonych Prowincji i Skorpioniego Dołu." },
+                    krasnoludy: { name: "Krasnoludy", myth: "Mit Krasnoludów to pochwała sprytu i rzemiosła. Ich bohater, Grung, nie siłą, a intelektem zdobył od Ducha Góry ogień i żelazo. Ich siła leży w innowacyjności, a sercem ich cywilizacji jest Insuria, 'Kuźnia Świata'." },
+                    elfy: { name: "Elfy", myth: "Valdoriada Elficka to tragedia rozłamu. Opowiada o bliźniętach, Elianie (Słońce) i Lyrze (Księżyc), których spór o akceptację cienia doprowadził do bratobójczej wojny. Tłumaczy to powstanie Elfów Słonecznych i Księżycowych oraz obsesję tych pierwszych na punkcie porządku." },
+                    trollowcy: { name: "Trollowcy", myth: "Historia Trollowców to opowieść o adopcji i symbiozie. Zrodzeni z Iskier Życia, które spadły blisko Trolli, przejęli ich cechy. Bóg gór, Erebor, 'adoptował' ich i nakazał Trollom opiekować się nimi, co stało się fundamentem ich kultury i sojuszu z Krasnoludami." },
+                    ludzie: { name: "Ludzie", myth: "Mit Ludzi to historia o nadziei i pracy. Bóstwo, Latarnik, nie dało im zbawienia, a 'narzędzia i wskazówkę', prowadząc ich do miejsca, gdzie własnymi rękami wzniosli Latarnię. Ich siłą jest niezłomna wola tworzenia i postępu." },
+                    nroh_ohrke: { name: "Nroh'Ohrke", myth: "Mit Orków to opowieść o buncie przeciwko naturze. Gdy bogini lodu, Purga, chciała ich zniszczyć, wódz Khal Dhor odwrócił się od niej i zawarł pakt z ogniem z wnętrza ziemi. Ich siła to nie dar od bogów, a zdobycz, wyrwana siłą z lodowatego uścisku." },
+                }
+            },
+            timeline: {
+                title: "Oś Czasu Magów Wielosztuk",
+                intro: "Historia Dworu Eren jest mierzona panowaniem jego legendarnych przywódców. Każdy Mag Wielosztuk był odpowiedzią na wyzwania swoich czasów, od twórcy Izmara, przez tyrana Kressena, po złamanego, lecz potężnego Hermesa. Ta oś czasu wizualizuje ich długie i często tragiczne rządy."
+            }
+        };
+
+        // App Logic
+        document.addEventListener('DOMContentLoaded', () => {
+            const mainContent = document.getElementById('main-content');
+            const navButtons = document.querySelectorAll('.nav-btn');
+            const modal = document.getElementById('modal');
+            const modalContent = document.getElementById('modal-content');
+            const modalCloseBtn = document.getElementById('modal-close-btn');
+
+            let currentView = 'map';
+
+            const views = {
+                map: () => {
+                    const data = valdoriaData.map;
+                    let regionsHtml = '';
+                    for (const key in data.regions) {
+                        const region = data.regions[key];
+                        regionsHtml += `<button class="absolute p-2 -translate-x-1/2 -translate-y-1/2 bg-paper/80 backdrop-blur-sm border-2 border-ink rounded-full hover:bg-amber-800 hover:text-white transition-all duration-300 font-cinzel text-xs md:text-sm shadow-lg focus:outline-none focus:ring-2 focus:ring-amber-600 region-btn" data-region="${key}" style="top: ${region.top}; left: ${region.left};">${region.name}</button>`;
+                    }
+                    mainContent.innerHTML = `
+                        <section class="bg-paper p-6 rounded-lg shadow-inner border border-ink">
+                            <h2 class="text-4xl font-cinzel text-center text-title mb-4">${data.title}</h2>
+                            <p class="text-center mb-6 max-w-3xl mx-auto">${data.intro}</p>
+                            <div class="relative w-full max-w-4xl mx-auto aspect-w-4 aspect-h-3">
+                                <img src="https://i.imgur.com/B7xYvYp.jpeg" alt="Mapa Valdorii" class="w-full h-full object-contain rounded-md shadow-lg">
+                                ${regionsHtml}
+                            </div>
+                        </section>
+                    `;
+                    document.querySelectorAll('.region-btn').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            const regionKey = e.currentTarget.dataset.region;
+                            const regionData = valdoriaData.map.regions[regionKey];
+                            showModal(`<h3>${regionData.name}</h3><p>${regionData.desc}</p>`);
+                        });
+                    });
+                },
+                players: () => {
+                    const data = valdoriaData.players;
+                    let charactersHtml = data.characters.map(char => `
+                        <div class="bg-paper border border-ink rounded-lg p-4 shadow-lg hover:shadow-xl transition-shadow duration-300 cursor-pointer character-card" data-id="${char.id}">
+                            <img src="${char.img}" alt="${char.name}" class="w-24 h-24 rounded-full mx-auto mb-4 border-2 border-ink">
+                            <h4 class="text-xl font-cinzel text-center text-title">${char.name}</h4>
+                            <p class="text-sm text-center italic text-gray-600">${char.role}</p>
+                        </div>
+                    `).join('');
+                    
+                    mainContent.innerHTML = `
+                        <section>
+                            <h2 class="text-4xl font-cinzel text-center text-title mb-4">${data.title}</h2>
+                            <p class="text-center mb-8 max-w-3xl mx-auto">${data.intro}</p>
+                            <input id="player-search" type="text" placeholder="Filtruj postacie..." class="w-full max-w-md mx-auto block p-2 mb-8 bg-paper border border-ink rounded-md focus:ring-2 focus:ring-amber-600">
+                            <div id="player-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                                ${charactersHtml}
+                            </div>
+                        </section>
+                    `;
+                     document.querySelectorAll('.character-card').forEach(card => {
+                        card.addEventListener('click', (e) => {
+                            const charId = e.currentTarget.dataset.id;
+                            const charData = valdoriaData.players.characters.find(c => c.id === charId);
+                            showModal(`<img src="${charData.img}" alt="${charData.name}" class="w-32 h-32 rounded-full mx-auto mb-4 border-2 border-ink"><h3 class="text-3xl font-cinzel text-center text-title">${charData.name}</h3><p class="text-md text-center italic text-gray-600 mb-4">${charData.role}</p><p class="text-justify">${charData.desc}</p>`);
+                        });
+                    });
+
+                    document.getElementById('player-search').addEventListener('input', (e) => {
+                        const searchTerm = e.target.value.toLowerCase();
+                        document.querySelectorAll('.character-card').forEach(card => {
+                            const name = card.querySelector('h4').textContent.toLowerCase();
+                            const role = card.querySelector('p').textContent.toLowerCase();
+                            if (name.includes(searchTerm) || role.includes(searchTerm)) {
+                                card.style.display = 'block';
+                            } else {
+                                card.style.display = 'none';
+                            }
+                        });
+                    });
+                },
+                pantheon: () => {
+                    const data = valdoriaData.pantheon;
+                    let godsHtml = data.gods.map(god => `
+                        <div class="bg-paper border border-ink rounded-lg p-4 shadow-lg hover:shadow-xl transition-shadow duration-300 cursor-pointer god-card" data-name="${god.name}">
+                            <img src="${god.img}" alt="${god.name}" class="w-full h-48 object-cover rounded-md mb-4">
+                            <h4 class="text-2xl font-cinzel text-center text-title">${god.name}</h4>
+                            <p class="text-sm text-center italic text-gray-600">${god.title}</p>
+                        </div>
+                    `).join('');
+
+                    mainContent.innerHTML = `
+                        <section>
+                            <h2 class="text-4xl font-cinzel text-center text-title mb-4">${data.title}</h2>
+                            <p class="text-center mb-8 max-w-3xl mx-auto">${data.intro}</p>
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                ${godsHtml}
+                            </div>
+                        </section>
+                    `;
+                    document.querySelectorAll('.god-card').forEach(card => {
+                        card.addEventListener('click', (e) => {
+                            const godName = e.currentTarget.dataset.name;
+                            const godData = valdoriaData.pantheon.gods.find(g => g.name === godName);
+                            showModal(`<img src="${godData.img}" alt="${godData.name}" class="w-48 h-64 object-cover rounded-md mx-auto mb-4"><h3 class="text-3xl font-cinzel text-center text-title">${godData.name}</h3><p class="text-md text-center italic text-gray-600 mb-4">${godData.title}</p><p class="text-justify">${godData.desc}</p>`);
+                        });
+                    });
+                },
+                concepts: () => {
+                    const data = valdoriaData.concepts;
+                    let termsHtml = data.terms.map(term => `
+                        <div class="bg-paper border-b border-ink py-4">
+                            <h4 class="text-xl font-cinzel text-title">${term.name}</h4>
+                            <p class="mt-2 text-justify">${term.desc}</p>
+                        </div>
+                    `).join('');
+                    mainContent.innerHTML = `
+                        <section class="bg-paper p-6 rounded-lg shadow-inner border border-ink">
+                             <h2 class="text-4xl font-cinzel text-center text-title mb-4">${data.title}</h2>
+                            <p class="text-center mb-8 max-w-3xl mx-auto">${data.intro}</p>
+                            <div>${termsHtml}</div>
+                        </section>
+                    `;
+                },
+                chronicles: () => {
+                    const data = valdoriaData.chronicles;
+                    let tabsHtml = '';
+                    let contentHtml = '';
+                    let isFirst = true;
+                    for (const key in data.races) {
+                        const race = data.races[key];
+                        tabsHtml += `<button class="chronicle-tab px-4 py-2 text-sm font-semibold rounded-t-lg ${isFirst ? 'bg-amber-800 text-white' : 'bg-paper'}" data-race="${key}">${race.name}</button>`;
+                        contentHtml += `<div id="chronicle-${key}" class="chronicle-content p-6 border border-t-0 border-ink rounded-b-lg ${isFirst ? '' : 'hidden'}"><p class="text-justify">${race.myth}</p></div>`;
+                        isFirst = false;
+                    }
+
+                    mainContent.innerHTML = `
+                         <section>
+                            <h2 class="text-4xl font-cinzel text-center text-title mb-4">${data.title}</h2>
+                            <p class="text-center mb-8 max-w-3xl mx-auto">${data.intro}</p>
+                            <div class="max-w-4xl mx-auto">
+                                <div class="flex flex-wrap border-b border-ink">${tabsHtml}</div>
+                                <div>${contentHtml}</div>
+                            </div>
+                        </section>
+                    `;
+
+                    document.querySelectorAll('.chronicle-tab').forEach(tab => {
+                        tab.addEventListener('click', e => {
+                            const raceKey = e.currentTarget.dataset.race;
+                            document.querySelectorAll('.chronicle-tab').forEach(t => t.classList.remove('bg-amber-800', 'text-white'));
+                            e.currentTarget.classList.add('bg-amber-800', 'text-white');
+                            document.querySelectorAll('.chronicle-content').forEach(c => c.classList.add('hidden'));
+                            document.getElementById(`chronicle-${raceKey}`).classList.remove('hidden');
+                        })
+                    });
+                },
+                timeline: () => {
+                    const data = valdoriaData.timeline;
+                    mainContent.innerHTML = `
+                        <section class="bg-paper p-6 rounded-lg shadow-inner border border-ink">
+                            <h2 class="text-4xl font-cinzel text-center text-title mb-4">${data.title}</h2>
+                            <p class="text-center mb-8 max-w-3xl mx-auto">${data.intro}</p>
+                            <div class="chart-container">
+                                <canvas id="timeline-chart"></canvas>
+                            </div>
+                        </section>
+                    `;
+                    renderTimelineChart();
+                }
+            };
+
+            function renderTimelineChart() {
+                const ctx = document.getElementById('timeline-chart').getContext('2d');
+                const timelineData = {
+                    labels: [
+                        'Izmar "Założyciel"', 
+                        'Wielka Przerwa', 
+                        'Bern Tarcen (I)', 
+                        'Ernst Kressen (II)', 
+                        'Kaleb Uranus (III)', 
+                        'Willem Oharash (IV)', 
+                        'Zerrati von Thune (V)', 
+                        'Hermes Grey (VI)'
+                    ],
+                    datasets: [{
+                        label: 'Okres (w latach)',
+                        data: [
+                            { x: [0, 100], y: 'Izmar "Założyciel"' },
+                            { x: [100, 4104], y: 'Wielka Przerwa' },
+                            { x: [4104, 6054], y: 'Bern Tarcen (I)' },
+                            { x: [6054, 7770], y: 'Ernst Kressen (II)' },
+                            { x: [7770, 8763], y: 'Kaleb Uranus (III)' },
+                            { x: [8763, 10043], y: 'Willem Oharash (IV)' },
+                            { x: [10043, 10078], y: 'Zerrati von Thune (V)' },
+                            { x: [10078, 10100], y: 'Hermes Grey (VI)' }, 
+                        ],
+                        backgroundColor: [
+                            'rgba(93, 64, 55, 0.7)',
+                            'rgba(121, 134, 134, 0.5)',
+                            'rgba(161, 136, 127, 0.7)',
+                            'rgba(62, 39, 35, 0.7)',
+                            'rgba(141, 110, 99, 0.7)',
+                            'rgba(188, 170, 164, 0.7)',
+                             'rgba(121, 85, 72, 0.7)',
+                            'rgba(85, 50, 35, 0.8)',
+                        ],
+                        borderColor: 'rgba(74, 46, 42, 1)',
+                        borderWidth: 1,
+                        borderSkipped: false,
+                    }]
+                };
+
+                new Chart(ctx, {
+                    type: 'bar',
+                    data: timelineData,
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: 'Lata od założenia Dworu Eren',
+                                    font: { family: "'Cinzel', serif" }
+                                },
+                                ticks: { font: { family: "'Lora', serif" } }
+                            },
+                             y: { ticks: { font: { family: "'Lora', serif" } } }
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        const d = context.raw;
+                                        const duration = d.x[1] - d.x[0];
+                                        return `${context.label}: lata ${d.x[0]}-${d.x[1]} (${duration} lat)`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+
+            function showModal(content) {
+                modalContent.innerHTML = content;
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+
+            function hideModal() {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                modalContent.innerHTML = '';
+            }
+
+            modalCloseBtn.addEventListener('click', hideModal);
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    hideModal();
+                }
+            });
+
+            function navigate(view) {
+                if (views[view]) {
+                    currentView = view;
+                    views[view]();
+                    updateNav();
+                }
+            }
+            
+            function updateNav() {
+                 navButtons.forEach(btn => {
+                    if (btn.dataset.view === currentView) {
+                        btn.classList.add('active-nav');
+                         btn.classList.remove('hover:bg-amber-100');
+                    } else {
+                        btn.classList.remove('active-nav');
+                        btn.classList.add('hover:bg-amber-100');
+                    }
+                });
+            }
+
+            navButtons.forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    navigate(e.target.dataset.view);
+                });
+            });
+
+            // Initial view
+            navigate('map');
+        });
+    </script>
+</body>
+</html>
